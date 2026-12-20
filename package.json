@@ -29,7 +29,7 @@
     "oxlint": "^1.90.0",
     "tailwindcss": "^4.3.4",
     "typescript": "~7.0.2",
-    "vite": "^8.3.6"
+    "vite": "^8.4.4"
   },
   "description": "Customer dashboard for SumoRouter, an OpenAI-compatible AI gateway",
   "license": "MIT",
