@@ -195,7 +195,7 @@ export default function QuickStart() {
   const env = envName(site_name)
   // Default to the cheapest model so a first test costs next to nothing.
   const cheapest = [...models].sort((a, b) => a.prompt_price_nano + a.completion_price_nano - (b.prompt_price_nano + b.completion_price_nano))[0]
-  const model = pickedModel ?? cheapest?.slug ?? 'gpt-5-mini'
+  const model = pickedModel ?? cheapest?.slug ?? 'deepseek-flash'
   const modelInfo = models.find((m) => m.slug === model)
   // Claude Code's background tasks: the cheapest model keeps them inexpensive.
   const fastModel = cheapest?.slug ?? model
