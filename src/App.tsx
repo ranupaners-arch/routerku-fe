@@ -1,4 +1,3 @@
-import { Loader } from '@cloudflare/kumo'
 import { lazy, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout, AuthLayout } from './components/Layout'
@@ -35,8 +34,12 @@ function RequireAuth({ children }: { children: ReactNode }) {
 
 function FullPageLoader() {
   return (
-    <div className="grid min-h-screen place-items-center">
-      <Loader size="lg" />
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-8 sm:px-6" aria-busy="true">
+      <div className="h-8 w-56 animate-pulse rounded-lg bg-kumo-tint" />
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-xl bg-kumo-tint" />)}
+      </div>
+      <div className="h-64 animate-pulse rounded-xl bg-kumo-tint" />
     </div>
   )
 }

@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const { data: me, isLoading } = useQuery({
     queryKey: ['me', token],
-    queryFn: () => api<Me>('/me'),
+    queryFn: ({ signal }) => api<Me>('/me', { signal }),
     enabled: !!token,
   })
 

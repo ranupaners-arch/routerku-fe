@@ -7,7 +7,7 @@ import { useI18n, type MessageKey } from '../i18n'
 import type { PublicModel } from '../lib/api'
 import { useBranding } from '../lib/branding'
 import { KeyDialog } from './Keys'
-import { useModels } from './Models'
+import { useModels } from '../lib/models'
 
 type Category = 'cli' | 'ide' | 'app'
 

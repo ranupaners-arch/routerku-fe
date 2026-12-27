@@ -3,6 +3,29 @@ import { getLocale } from '../i18n'
 
 const NANO = 1e9
 
+// Intl formatters are expensive to build and were rebuilt per table cell;
+// cache one instance per locale+options for the whole session.
+const numberFmts = new Map<string, Intl.NumberFormat>()
+export function numberFormat(options?: Intl.NumberFormatOptions, locale = getLocale()) {
+  const key = locale + JSON.stringify(options ?? {})
+  let f = numberFmts.get(key)
+  if (!f) numberFmts.set(key, (f = new Intl.NumberFormat(locale, options)))
+  return f
+}
+const dateFmts = new Map<string, Intl.DateTimeFormat>()
+export function dateFormat(options?: Intl.DateTimeFormatOptions, locale = getLocale()) {
+  const key = locale + JSON.stringify(options ?? {})
+  let f = dateFmts.get(key)
+  if (!f) dateFmts.set(key, (f = new Intl.DateTimeFormat(locale, options)))
+  return f
+}
+const relativeFmts = new Map<string, Intl.RelativeTimeFormat>()
+function relativeFormat(locale = getLocale()) {
+  let f = relativeFmts.get(locale)
+  if (!f) relativeFmts.set(locale, (f = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })))
+  return f
+}
+
 export type Currency = 'usd' | 'idr'
 /** One stretch of history between two currency conversions. `idr_per_usd` is set only for epochs in the other currency. */
 export interface CurrencyEpoch { epoch: number; currency: Currency; idr_per_usd: number | null }
@@ -49,7 +72,7 @@ export const usdToNano = (usd: number) => Math.round(usd * NANO)
 export const costToCredit = (nanoUsd: number) => (active === 'idr' && refRate > 0 ? nanoUsd * refRate : nanoUsd)
 
 function rupiah(value: number, digits: number) {
-  const n = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: digits }).format(Math.abs(value))
+  const n = numberFormat({ maximumFractionDigits: digits }).format(Math.abs(value))
   return `${value < 0 ? '-' : ''}Rp ${n}`
 }
 
@@ -142,25 +165,25 @@ export function formatByCurrency(by: { usd: number; idr: number } | null | undef
 export const formatTotal = (nano: number, estimated?: boolean) => `${estimated ? '~' : ''}${formatUsd(nano)}`
 
 export const formatIdr = (n: number) =>
-  new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n)
+  numberFormat({ style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n)
 
 /** A rupiah exchange rate, keeping up to 2 decimals (e.g. Rp 284,48). */
 export const formatRupiahRate = (n: number) =>
-  new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n)
+  numberFormat({ style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n)
 
 /** A dollar exchange rate, keeping enough decimals for small currencies (e.g. US$0.0114). */
 export const formatUsdRate = (n: number) =>
-  new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: n < 1 ? 4 : 2 }).format(n)
+  numberFormat({ style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: n < 1 ? 4 : 2 }).format(n)
 
 /** Dollars a gateway charged, from cents. */
 export const formatUsdCents = (cents: number) =>
-  new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100)
+  numberFormat({ style: 'currency', currency: 'USD' }).format(cents / 100)
 
 /** An amount in minor units of a pay currency (whole rupiah, else hundredths), e.g. `Rp 50.000`, `SGD 13.50`. */
 export const formatMinor = (pay: PayCurrency, minor: number) =>
   pay === 'idr'
     ? formatIdr(minor)
-    : new Intl.NumberFormat(getLocale(), { style: 'currency', currency: pay.toUpperCase() }).format(minor / 100)
+    : numberFormat({ style: 'currency', currency: pay.toUpperCase() }).format(minor / 100)
 
 /** What a top-up cost the payer, in the currency its gateway charged. */
 export const formatPaid = (x: { pay_currency?: PayCurrency; amount_idr: number; amount_usd_cents?: number; amount_minor?: number }) =>
@@ -175,30 +198,30 @@ export const formatPaidTotals = (idr: number, usdCents?: number) =>
   usdCents ? (idr ? `${formatIdr(idr)} + ${formatUsdCents(usdCents)}` : formatUsdCents(usdCents)) : formatIdr(idr)
 
 export const formatShortDate = (ts: number) =>
-  new Date(ts).toLocaleDateString(getLocale(), { day: 'numeric', month: 'short' })
+  dateFormat({ day: 'numeric', month: 'short' }).format(new Date(ts))
 
 export const formatDate = (iso: string) =>
-  new Date(iso).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+  dateFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
 
 /** "3 min ago", "yesterday", etc. in the current locale; older dates fall back to a short date. */
 export function formatRelative(iso: string) {
   const secs = (new Date(iso).getTime() - Date.now()) / 1000
-  const rtf = new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' })
+  const rtf = relativeFormat()
   const abs = Math.abs(secs)
   if (abs < 60) return rtf.format(Math.round(secs), 'second')
   if (abs < 3600) return rtf.format(Math.round(secs / 60), 'minute')
   if (abs < 86400) return rtf.format(Math.round(secs / 3600), 'hour')
   if (abs < 7 * 86400) return rtf.format(Math.round(secs / 86400), 'day')
-  return new Date(iso).toLocaleDateString(getLocale(), { day: 'numeric', month: 'short' })
+  return dateFormat({ day: 'numeric', month: 'short' }).format(new Date(iso))
 }
 
-export const formatNumber = (n: number) => new Intl.NumberFormat(getLocale()).format(n)
+export const formatNumber = (n: number) => numberFormat().format(n)
 
 /** Rough rupiah equivalent of a USD amount, e.g. `~Rp 230`; small amounts keep decimals. */
 export function formatIdrEstimate(usd: number, idrPerUsd: number) {
   const idr = usd * idrPerUsd
   const digits = idr > 0 && idr < 1 ? 2 : 0
-  return `~Rp ${new Intl.NumberFormat(getLocale(), { maximumFractionDigits: digits }).format(idr)}`
+  return `~Rp ${numberFormat({ maximumFractionDigits: digits }).format(idr)}`
 }
 
 /** Share of prompt tokens served from cache, 0–100. */
@@ -206,11 +229,11 @@ export const cacheHitPercent = (cached: number, prompt: number) => (prompt > 0 ?
 
 /** Short form for big counts, e.g. 115.6B / 1,2 jt. */
 export const formatCompact = (n: number) =>
-  new Intl.NumberFormat(getLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+  numberFormat({ notation: 'compact', maximumFractionDigits: 1 }).format(n)
 
 /** A calendar day in UTC, e.g. for usage totals grouped by UTC day. */
 export const formatUtcDay = (iso: string) =>
-  `${new Date(iso).toLocaleDateString(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' })} (UTC)`
+  `${dateFormat({ dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(iso))} (UTC)`
 
 /**
  * What the gateway charges (in whole units of its currency: rupiah, dollars,

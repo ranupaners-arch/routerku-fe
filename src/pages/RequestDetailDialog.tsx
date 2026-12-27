@@ -51,7 +51,7 @@ export function RequestDetailDialog({ id, rate, onClose }: { id: string | null; 
   const { t } = useI18n()
   const { data, isLoading, isError } = useQuery({
     queryKey: ['usage', 'log', id],
-    queryFn: () => api<AnyDetail>(`/usage/logs/${id}`),
+    queryFn: ({ signal }) => api<AnyDetail>(`/usage/logs/${id}`, { signal }),
     enabled: id != null,
     staleTime: Infinity,
   })

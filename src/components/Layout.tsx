@@ -1,6 +1,6 @@
 import { AuthInfoPanel } from './AuthInfoPanel'
 import { AuthLogo } from './AuthCard'
-import { Breadcrumbs, Button, DropdownMenu, LinkButton, Loader, Sidebar, useSidebar } from '@cloudflare/kumo'
+import {Breadcrumbs, Button, DropdownMenu, LinkButton, Sidebar, useSidebar} from '@cloudflare/kumo'
 import {
   PuzzlePieceIcon,
   HandshakeIcon,
@@ -28,6 +28,7 @@ import { Fragment, Suspense, useEffect, useRef, type ComponentType } from 'react
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { LANGS, useI18n, type Lang, type MessageKey } from '../i18n'
 import { api, billingConfigQuery } from '../lib/api'
+import { prefetchRoute } from '../lib/prefetch'
 import { useAuth } from '../lib/auth'
 import { formatBalance, setCurrency } from '../lib/format'
 import { supportQuery } from '../lib/support'
@@ -130,8 +131,13 @@ function UserMenu() {
 /** Shown while a page's code loads (pages are split into their own chunks). */
 function PageLoader() {
   return (
-    <div className="grid min-h-[40vh] place-items-center">
-      <Loader size="lg" />
+    <div className="space-y-4" aria-busy="true">
+      <div className="h-8 w-56 animate-pulse rounded-lg bg-kumo-tint" />
+      <div className="h-4 w-80 max-w-full animate-pulse rounded bg-kumo-tint" />
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-xl bg-kumo-tint" />)}
+      </div>
+      <div className="h-64 animate-pulse rounded-xl bg-kumo-tint" />
     </div>
   )
 }
@@ -277,9 +283,9 @@ export function AppLayout() {
   const { data: billing } = useQuery({ ...billingConfigQuery, enabled: !!me })
   // The formatters read the deployment currency from module state; set it before the pages below render.
   setCurrency(billing)
-  const { data: affiliate } = useQuery({ queryKey: ['affiliate'], queryFn: () => api<{ enabled: boolean }>('/me/affiliate'), enabled: !!me, staleTime: 60_000 })
+  const { data: affiliate } = useQuery({ queryKey: ['affiliate'], queryFn: ({ signal }) => api<{ enabled: boolean }>('/me/affiliate', { signal }), enabled: !!me, staleTime: 60_000 })
   const { data: support } = useQuery({ ...supportQuery, enabled: !!me })
-  const { data: freeTokens } = useQuery({ queryKey: ['free-tokens', 'status'], queryFn: () => api<{ active: boolean }>('/me/free-tokens/status'), enabled: !!me, staleTime: 60_000 })
+  const { data: freeTokens } = useQuery({ queryKey: ['free-tokens', 'status'], queryFn: ({ signal }) => api<{ active: boolean }>('/me/free-tokens/status', { signal }), enabled: !!me, staleTime: 60_000 })
   const shown = (i: NavItem) =>
     (!i.affiliate || !!affiliate?.enabled) && (!i.support || !!support?.visible) && (!i.tickets || !!support?.tickets_enabled) && (!i.freeTokens || !!freeTokens?.active)
   const groups = NAV.map((g) => ({ ...g, items: g.items.filter(shown) }))
@@ -330,6 +336,8 @@ export function AppLayout() {
                       <Sidebar.MenuButton
                         key={item.to}
                         href={item.to}
+                        onMouseEnter={() => prefetchRoute(item.to)}
+                        onFocus={() => prefetchRoute(item.to)}
                         icon={item.icon}
                         tooltip={t(item.label)}
                         active={isActive(pathname, item.to)}

@@ -36,7 +36,7 @@ export function Announcements() {
   const qc = useQueryClient()
   const { data } = useQuery({
     queryKey: ['announcements'],
-    queryFn: () => api<LiveAnnouncement[]>('/me/announcements'),
+    queryFn: ({ signal }) => api<LiveAnnouncement[]>('/me/announcements', { signal }),
     refetchInterval: 5 * 60_000,
   })
   const dismiss = useMutation({

@@ -1,4 +1,4 @@
-import { Button, ChartPalette, Empty, LayerCard, Loader, Pagination, Select, Tabs, Text, TimeseriesChart } from '@cloudflare/kumo'
+import { Button, Empty, LayerCard, Loader, Pagination, Select, Tabs, Text } from '@cloudflare/kumo'
 import { ChartLineUpIcon, DownloadSimpleIcon, LightningIcon } from '@phosphor-icons/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
@@ -8,7 +8,8 @@ import { PeriodFilter, TimezoneNote, usePeriod } from '../components/PeriodFilte
 import { getLocale, useI18n } from '../i18n'
 import { useTimezone } from '../lib/timezone'
 import { api, billingConfigQuery, tokenStore, type LogPage, type UsageFilters, type UsageLog, type UsageSummary } from '../lib/api'
-import { echarts } from '../lib/echarts'
+import { UsageChart as SvgChart } from '../components/UsageChart'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { RequestDetailDialog } from './RequestDetailDialog'
 import {
   cacheHitPercent,
@@ -16,6 +17,7 @@ import {
   formatIdrEstimate,
   formatNumber,
   currencyCode,
+  dateFormat,
   formatByCurrency,
   formatChartMoney,
   formatTotal,
@@ -23,7 +25,6 @@ import {
   moneyParts,
   nanoToUsd,
 } from '../lib/format'
-import { useColorMode } from '../lib/theme'
 
 const PER_PAGE = 25
 const ALL = 'all'
@@ -47,7 +48,7 @@ function useUsageFilters() {
 
 /** Times are shown in the admin-configured zone, like the period and chart. */
 const shortTime = (iso: string, timeZone: string) =>
-  new Date(iso).toLocaleString(getLocale(), { timeZone, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  dateFormat({ timeZone, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 
 function StatusDot({ log }: { log: UsageLog }) {
   const ok = log.status_code < 400
@@ -104,10 +105,11 @@ function RequestLogs({ query, rate }: { query: string; rate?: number }) {
   }
   const { data, isLoading } = useQuery({
     queryKey: ['usage', 'logs', query, page],
-    queryFn: () => api<LogPage>(`/usage/logs?${query}&limit=${PER_PAGE}&offset=${(page - 1) * PER_PAGE}`),
+    queryFn: ({ signal }) => api<LogPage>(`/usage/logs?${query}&limit=${PER_PAGE}&offset=${(page - 1) * PER_PAGE}`, { signal }),
     placeholderData: keepPreviousData,
   })
   const logs = data?.items ?? []
+  const isDesktop = useMediaQuery('(min-width: 768px)')
   const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-kumo-subtle'
 
   return (
@@ -123,8 +125,9 @@ function RequestLogs({ query, rate }: { query: string; rate?: number }) {
           <Empty size="sm" icon={<ChartLineUpIcon size={32} />} title={t('activity.emptyTitle')} description={t('activity.emptyDesc')} />
         ) : (
           <>
-            {/* Mobile: model and cost on top, details underneath. */}
-            <ul className="divide-y divide-kumo-hairline md:hidden">
+            {/* One representation only (mobile list or desktop table), not both in the DOM. */}
+            {!isDesktop ? (
+            <ul className="divide-y divide-kumo-hairline">
               {logs.map((l) => (
                 <li
                   key={l.id}
@@ -152,9 +155,8 @@ function RequestLogs({ query, rate }: { query: string; rate?: number }) {
                 </li>
               ))}
             </ul>
-
-            {/* Desktop: one dense row per request. */}
-            <div className="hidden overflow-x-auto md:block">
+            ) : (
+            <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="border-b border-kumo-hairline">
                   <tr>
@@ -193,6 +195,7 @@ function RequestLogs({ query, rate }: { query: string; rate?: number }) {
                 </tbody>
               </table>
             </div>
+            )}
 
             {data && data.total > PER_PAGE && (
               <div className="flex justify-center border-t border-kumo-hairline px-4 py-2.5 sm:justify-end">
@@ -211,12 +214,11 @@ function RequestLogs({ query, rate }: { query: string; rate?: number }) {
 
 function UsageChart({ summary }: { summary: UsageSummary }) {
   const { t } = useI18n()
-  const { isDark } = useColorMode()
   const [metric, setMetric] = useState<Metric>('tokens')
   const hourly = summary.bucket === 'hour'
   // Buckets come back as local wall-clock time without an offset; parse as local.
   const ts = (bucket: string) => new Date(bucket).getTime()
-  const color = (i: number) => ChartPalette.categorical(i, isDark)
+  const color = (i: number) => ['#0f766e', '#2563eb', '#d97706'][i % 3]
 
   const data = useMemo(() => {
     const pts = summary.series
@@ -232,7 +234,7 @@ function UsageChart({ summary }: { summary: UsageSummary }) {
     }
     return [{ name: t('usage.seriesCost', { cur: currencyCode() }), color: color(0), data: pts.map((p) => [ts(p.bucket), nanoToUsd(p.cost_nano)] as [number, number]) }]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summary, metric, t, isDark])
+  }, [summary, metric, t])
 
   const tick = (v: number) =>
     new Date(v).toLocaleString(getLocale(), hourly ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' })
@@ -256,19 +258,14 @@ function UsageChart({ summary }: { summary: UsageSummary }) {
         />
       </LayerCard.Secondary>
       <LayerCard.Primary>
-        <TimeseriesChart
+        <SvgChart
           key={`${metric}-${getLocale()}`}
-          echarts={echarts}
           type={metric === 'tokens' ? 'line' : 'bar'}
-          data={data}
+          series={data}
           height={280}
-          isDarkMode={isDark}
-          gradient={metric === 'tokens'}
-          yAxisTickFormat={valueFormat}
-          tooltipValueFormat={valueFormat}
-          yAxisMinInterval={metric === 'cost' ? undefined : 1}
-          xAxisTickFormat={tick}
-          tooltipTimestampFormat={tooltipTime}
+          formatValue={valueFormat}
+          formatTick={tick}
+          formatTime={tooltipTime}
         />
         {metric === 'tokens' && (
           <div className="mt-2 flex flex-wrap justify-center gap-4 text-xs text-kumo-subtle">
@@ -302,11 +299,11 @@ export default function Usage() {
   const { t } = useI18n()
   const f = useUsageFilters()
   const tz = f.tz
-  const { data: options } = useQuery({ queryKey: ['usage', 'filters'], queryFn: () => api<UsageFilters>('/usage/filters') })
+  const { data: options } = useQuery({ queryKey: ['usage', 'filters'], queryFn: ({ signal }) => api<UsageFilters>('/usage/filters', { signal }) })
   const { data: billing } = useQuery(billingConfigQuery)
   const summary = useQuery({
     queryKey: ['usage', 'summary', f.query, tz],
-    queryFn: () => api<UsageSummary>(`/usage/summary?${f.query}&tz=${encodeURIComponent(tz)}`),
+    queryFn: ({ signal }) => api<UsageSummary>(`/usage/summary?${f.query}&tz=${encodeURIComponent(tz)}`, { signal }),
     placeholderData: keepPreviousData,
   })
   // Rupiah deployments have no second currency to estimate in.

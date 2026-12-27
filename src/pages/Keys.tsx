@@ -6,7 +6,8 @@ import { ConfirmButton, DIALOG_FIT, DialogShell, ErrorBanner, isImplicitDismiss,
 import { useI18n } from '../i18n'
 import { api, del, post, put, type ApiKey, type BudgetPeriod, type KeyPage, type PublicModel } from '../lib/api'
 import { costToCredit, currencyCode, formatDate, formatPricePerM, formatRelative, formatUsd, nanoToUsd, usdToNano } from '../lib/format'
-import { useModels } from './Models'
+import { useModels } from '../lib/models'
+import { useMediaQuery } from '../lib/useMediaQuery'
 
 /** Form state shared by create and edit. */
 interface KeyForm {
@@ -480,7 +481,7 @@ export default function Keys() {
   const [page, setPage] = useState(1)
   const { data, isLoading } = useQuery({
     queryKey: ['keys', 'page', page],
-    queryFn: () => api<KeyPage>(`/keys?limit=${KEYS_PER_PAGE}&offset=${(page - 1) * KEYS_PER_PAGE}`),
+    queryFn: ({ signal }) => api<KeyPage>(`/keys?limit=${KEYS_PER_PAGE}&offset=${(page - 1) * KEYS_PER_PAGE}`, { signal }),
     placeholderData: keepPreviousData,
   })
   const keys = data?.items ?? []
@@ -488,6 +489,7 @@ export default function Keys() {
   // Revoking the last key on a page leaves it empty; step back to the previous one.
   if (data && keys.length === 0 && page > 1) setPage(page - 1)
 
+  const isDesktop = useMediaQuery('(min-width: 768px)')
   const revoke = useMutation({
     mutationFn: (id: string) => del(`/keys/${id}`),
     onSuccess: () => {
@@ -507,17 +509,17 @@ export default function Keys() {
         </Panel>
       ) : (
         <>
-          {/* Mobile: one dense row per key in a single list. */}
-          <LayerCard className="md:hidden">
+          {/* One representation only: mobile list or desktop table. */}
+          {!isDesktop ? (
+          <LayerCard>
             <LayerCard.Primary className="divide-y divide-kumo-hairline p-0">
               {keys.map((k) => (
                 <CompactKeyRow key={k.id} k={k} onRevoke={() => revoke.mutate(k.id)} />
               ))}
             </LayerCard.Primary>
           </LayerCard>
-
-          {/* Desktop: table. */}
-          <Panel flush className="hidden md:block">
+          ) : (
+          <Panel flush className="overflow-x-auto">
             <Table>
               <Table.Header>
                 <Table.Row>
@@ -547,6 +549,7 @@ export default function Keys() {
               </Table.Body>
             </Table>
           </Panel>
+          )}
 
           {total > KEYS_PER_PAGE && (
             <div className="mt-4 flex justify-center sm:justify-end">

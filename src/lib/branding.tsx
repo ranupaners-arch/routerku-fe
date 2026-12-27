@@ -46,7 +46,7 @@ const FALLBACK: Branding = initialBranding()
 
 /** Site name, URL and icon set by admins in Settings → General. */
 export function useBranding(): Branding {
-  const { data } = useQuery({ queryKey: ['branding'], queryFn: () => api<Branding>('/branding'), staleTime: 5 * 60_000 })
+  const { data } = useQuery({ queryKey: ['branding'], queryFn: ({ signal }) => api<Branding>('/branding', { signal }), staleTime: 5 * 60_000 })
   return data ?? FALLBACK
 }
 

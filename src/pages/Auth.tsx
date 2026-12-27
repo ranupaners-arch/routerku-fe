@@ -22,7 +22,7 @@ const GOOGLE_ERRORS = ['google_cancelled', 'google_failed', 'google_expired', 'g
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useAuthMethods() {
-  return useQuery({ queryKey: ['auth-methods'], queryFn: () => api<AuthMethods>('/auth/methods') })
+  return useQuery({ queryKey: ['auth-methods'], queryFn: ({ signal }) => api<AuthMethods>('/auth/methods', { signal }) })
 }
 
 /** Set in this tab right before the Google redirect; the callback only accepts

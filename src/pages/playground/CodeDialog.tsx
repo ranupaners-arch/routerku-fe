@@ -42,12 +42,14 @@ console.log(resp.choices[0].message.content)`
 }
 
 /** Shows the current conversation and parameters as ready-to-run API code. */
-export function CodeDialog({ body, disabled, compact }: { body: Record<string, unknown>; disabled?: boolean; compact?: boolean }) {
+export function CodeDialog({ getBody, disabled, compact }: { getBody: () => Record<string, unknown>; disabled?: boolean; compact?: boolean }) {
   const { t } = useI18n()
   const [lang, setLang] = useState<Lang>('curl')
+  const [open, setOpen] = useState(false)
+  const body = open ? getBody() : null
   const { base } = useApiBase()
   return (
-    <Dialog.Root>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger
         render={(p) =>
           compact ? (
@@ -75,7 +77,7 @@ export function CodeDialog({ body, disabled, compact }: { body: Record<string, u
             ]}
           />
           <div className="max-h-[60vh] overflow-y-auto">
-            <CodeSample code={render(lang, body, base)} lang={lang === 'curl' ? 'bash' : lang} />
+            {body && <CodeSample code={render(lang, body, base)} lang={lang === 'curl' ? 'bash' : lang} />}
           </div>
         </div>
       </Dialog>

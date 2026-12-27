@@ -4,6 +4,7 @@
  * LiteLLM's `off_peak_pricing.windows` shape. An end of 00:00 is midnight at
  * the end of the day; an end before the start runs past midnight.
  */
+import { dateFormat } from './format'
 import type { OffpeakSchedule, OffpeakWindow } from './api'
 
 /** DeepSeek's schedule, the default for models without their own (keep in step with peak.rs). */
@@ -43,7 +44,7 @@ export function scheduleContains(s: OffpeakSchedule, at = new Date()): boolean {
 /** Short weekday name for ISO day 1–7 in the current locale. */
 export function weekdayName(day: number, locale?: string) {
   // 2026-01-05 is a Monday.
-  return new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 0, 4 + day)))
+  return dateFormat({ weekday: 'short', timeZone: 'UTC' }, locale).format(new Date(Date.UTC(2026, 0, 4 + day)))
 }
 
 /** "Mon–Fri" for consecutive days, "Mon, Wed" otherwise. */

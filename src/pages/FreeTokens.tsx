@@ -7,7 +7,7 @@ import { PageHeader, Panel } from '../components/ui'
 import { useI18n } from '../i18n'
 import { api, billingConfigQuery, type BillingConfig, type FreeAllowance } from '../lib/api'
 import { formatCompact, formatDate, formatNumber, formatUsd } from '../lib/format'
-import { TopUpDialog } from './Credits'
+import { TopUpDialog } from '../components/TopUpDialog'
 
 function AllowanceCard({ a, cfg }: { a: FreeAllowance; cfg?: BillingConfig }) {
   const { t } = useI18n()
@@ -67,7 +67,7 @@ function AllowanceCard({ a, cfg }: { a: FreeAllowance; cfg?: BillingConfig }) {
 /** The signed-in user's free token packages, and the box to redeem a package code. */
 export default function FreeTokens() {
   const { t } = useI18n()
-  const { data, isLoading } = useQuery({ queryKey: ['free-tokens'], queryFn: () => api<FreeAllowance[]>('/me/free-tokens') })
+  const { data, isLoading } = useQuery({ queryKey: ['free-tokens'], queryFn: ({ signal }) => api<FreeAllowance[]>('/me/free-tokens', { signal }) })
   const items = data ?? []
   // Only needed to top up from a locked package.
   const { data: cfg } = useQuery({

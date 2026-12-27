@@ -118,7 +118,7 @@ function MyTickets() {
   const status = filter ?? 'active'
   const { data, error } = useQuery({
     queryKey: ['my-tickets', status, page],
-    queryFn: () => api<TicketList>(`/support/tickets?status=${status}&limit=${TICKETS_PER_PAGE}&offset=${(page - 1) * TICKETS_PER_PAGE}`),
+    queryFn: ({ signal }) => api<TicketList>(`/support/tickets?status=${status}&limit=${TICKETS_PER_PAGE}&offset=${(page - 1) * TICKETS_PER_PAGE}`, { signal }),
     placeholderData: keepPreviousData,
   })
   return (
@@ -186,7 +186,7 @@ export function SupportTicket() {
   const qc = useQueryClient()
   const id = useParams().id!
   const key = ['my-ticket', id]
-  const { data, error, isLoading } = useQuery({ queryKey: key, queryFn: () => api<TicketDetail>(`/support/tickets/${id}`) })
+  const { data, error, isLoading } = useQuery({ queryKey: key, queryFn: ({ signal }) => api<TicketDetail>(`/support/tickets/${id}`, { signal }) })
   const onSaved = (d: TicketDetail) => {
     qc.setQueryData(key, d)
     qc.invalidateQueries({ queryKey: ['my-tickets'] })

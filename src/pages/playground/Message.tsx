@@ -161,6 +161,8 @@ export const MessageView = memo(function MessageView({ msg, onRegenerate, rate }
       ) : msg.pending && !msg.content ? (
         !msg.reasoning && 
 <div className="flex h-7 items-center"><Loader size="sm" /></div>
+      ) : msg.pending ? (
+        <div className="text-[15px] leading-7 break-words whitespace-pre-wrap text-kumo-default">{msg.content}</div>
       ) : (
         <Markdown text={msg.content} />
       )}

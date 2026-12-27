@@ -2,7 +2,7 @@ import { Badge, Dialog, Meter, Text } from '@cloudflare/kumo'
 import { useI18n } from '../i18n'
 import { type UserPackage, type UserPackageStatus } from '../lib/api'
 import { formatCompact, formatNumber } from '../lib/format'
-import { useModels } from '../pages/Models'
+import { useModels } from '../lib/models'
 import { DIALOG_FIT, DialogShell } from './ui'
 
 /** A token count in short form (100 jt / 100M), exact on hover. */

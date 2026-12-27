@@ -1,3 +1,4 @@
+import { dateFormat } from './format'
 import { useBranding } from './branding'
 
 /** Fallback when branding hasn't loaded: Indonesia's western zone (WIB, UTC+7). */
@@ -16,7 +17,7 @@ export function allTimezones(): string[] {
 
 /** Offset of `tz` at `at` in minutes east of UTC (e.g. 420 for Asia/Jakarta). */
 export function offsetMinutes(tz: string, at = new Date()): number {
-  const name = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' })
+  const name = dateFormat({ timeZone: tz, timeZoneName: 'longOffset' }, 'en-US')
     .formatToParts(at)
     .find((p) => p.type === 'timeZoneName')?.value
   const m = name?.match(/GMT([+-])(\d{2}):(\d{2})/)
@@ -40,7 +41,7 @@ export interface Day {
 /** The calendar day it is in `tz` at `at`. */
 export function dayIn(tz: string, at = new Date()): Day {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric' })
+    dateFormat({ timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric' }, 'en-US')
       .formatToParts(at)
       .map((p) => [p.type, p.value]),
   )

@@ -25,9 +25,9 @@ import { useAuth } from '../lib/auth'
 import { useBranding } from '../lib/branding'
 import { formatBalance, formatIdr, formatMinor, formatPricePerM, formatUsdCents, isIdr } from '../lib/format'
 import { isLocalCurrency, topupLimits } from '../lib/payment'
-import { TopUpDialog } from './Credits'
+import { TopUpDialog } from '../components/TopUpDialog'
 import { KeyDialog } from './Keys'
-import { useModels } from './Models'
+import { useModels } from '../lib/models'
 
 const ERRORS = ['400', '401', '402', '403', '404', '429', '502'] as const
 
@@ -180,9 +180,9 @@ export default function QuickStart() {
   const { site_name } = useBranding()
   const { data: cfg } = useQuery(billingConfigQuery)
   // Only the count is needed here.
-  const { data: keyPage } = useQuery({ queryKey: ['keys', 'count'], queryFn: () => api<KeyPage>('/keys?limit=1') })
+  const { data: keyPage } = useQuery({ queryKey: ['keys', 'count'], queryFn: ({ signal }) => api<KeyPage>('/keys?limit=1', { signal }) })
   const keyCount = keyPage?.total
-  const { data: logs } = useQuery({ queryKey: ['usage', 'logs', 'first'], queryFn: () => api<LogPage>('/usage/logs?limit=1') })
+  const { data: logs } = useQuery({ queryKey: ['usage', 'logs', 'first'], queryFn: ({ signal }) => api<LogPage>('/usage/logs?limit=1', { signal }) })
   const { data: models = [] } = useModels()
   const [lang, setLang] = useState<Lang>('python')
   const [pickedModel, setPickedModel] = useState<string | null>(null)

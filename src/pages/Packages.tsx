@@ -9,7 +9,7 @@ import { useI18n } from '../i18n'
 import { api, billingConfigQuery, post, type BillingConfig, type Package, type PackageOrder, type PackagesView, type Topup, type UserPackage } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatBalance, formatCompact, formatDate, formatMoney, formatNumber, formatPaid, formatRelative } from '../lib/format'
-import { QrDialog } from './Credits'
+import { QrDialog } from '../components/TopUpDialog'
 
 /** Beli paket hanya dari saldo; gateway langsung tidak tersedia, top-up dulu. */
 function BuyDialog({ pkg, cfg }: { pkg: Package; cfg: BillingConfig | undefined }) {
@@ -165,7 +165,7 @@ export default function Packages() {
   const toast = useToast()
   const qc = useQueryClient()
   const { data: cfg } = useQuery(billingConfigQuery)
-  const { data, isLoading } = useQuery({ queryKey: ['packages'], queryFn: () => api<PackagesView>('/packages') })
+  const { data, isLoading } = useQuery({ queryKey: ['packages'], queryFn: ({ signal }) => api<PackagesView>('/packages', { signal }) })
   const { data: orders = [] } = useQuery({
     queryKey: ['package-orders'],
     queryFn: fetchOrders,

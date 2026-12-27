@@ -7,15 +7,16 @@ import { captureReferral } from './lib/referral'
 import App from './App.tsx'
 import { RouterLink } from './components/RouterLink.tsx'
 import './index.css'
-import { I18nProvider } from './i18n/index.tsx'
+import { I18nProvider, initI18n } from './i18n/index.tsx'
 import { AuthProvider } from './lib/auth.tsx'
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 45_000 } },
 })
 
 captureReferral()
 
+await initI18n()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

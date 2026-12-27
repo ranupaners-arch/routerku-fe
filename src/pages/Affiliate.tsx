@@ -19,7 +19,7 @@ function Stat({ label, value }: { label: string; value: ReactNode }) {
 /** The user's referral link, program terms and earnings. */
 export default function Affiliate() {
   const { t } = useI18n()
-  const { data, isLoading } = useQuery({ queryKey: ['affiliate'], queryFn: () => api<MyAffiliate>('/me/affiliate') })
+  const { data, isLoading } = useQuery({ queryKey: ['affiliate'], queryFn: ({ signal }) => api<MyAffiliate>('/me/affiliate', { signal }) })
   if (isLoading || !data) return <div className="grid place-items-center py-24"><Loader /></div>
   if (!data.enabled) {
     return (

@@ -19,7 +19,7 @@ export function LowBalanceAlertButton() {
   const { t } = useI18n()
   const toast = useToast()
   const qc = useQueryClient()
-  const { data } = useQuery({ queryKey: ['notifications'], queryFn: () => api<Prefs>('/me/notifications') })
+  const { data } = useQuery({ queryKey: ['notifications'], queryFn: ({ signal }) => api<Prefs>('/me/notifications', { signal }) })
   const [open, setOpen] = useState(false)
   const [on, setOn] = useState(true)
   const [usd, setUsd] = useState('')

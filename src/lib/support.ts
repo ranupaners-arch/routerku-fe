@@ -1,7 +1,7 @@
 import { api, type SupportInfo } from './api'
 
 /** The Support page's settings; the sidebar uses it too, to show or hide the entries. */
-export const supportQuery = { queryKey: ['support'], queryFn: () => api<SupportInfo>('/support'), staleTime: 60_000 }
+export const supportQuery = { queryKey: ['support'], queryFn: ({ signal }: { signal: AbortSignal }) => api<SupportInfo>('/support', { signal }), staleTime: 60_000 }
 
 /** wa.me wants the number in international form, digits only; a local 08… number is Indonesian. */
 export function whatsappLink(number: string) {

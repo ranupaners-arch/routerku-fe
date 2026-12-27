@@ -138,11 +138,12 @@ export const DIALOG_FIT = 'flex max-h-[calc(100dvh-4rem)] flex-col p-0 sm:max-h-
  * Dialog content with a fixed header and footer and a scrolling body. Pass
  * `onSubmit` to make the body and footer a form.
  */
-export function DialogShell({ title, children, footer, onSubmit }: {
+export function DialogShell({ title, children, footer, onSubmit, action }: {
   title: ReactNode
   children: ReactNode
   footer?: ReactNode
   onSubmit?: (e: FormEvent) => void
+  action?: (formData: FormData) => void
 }) {
   const { t } = useI18n()
   const body = (
@@ -157,7 +158,7 @@ export function DialogShell({ title, children, footer, onSubmit }: {
         <Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title>
         <Dialog.Close render={(p) => <Button {...p} variant="ghost" shape="square" size="sm" icon={<XIcon />} aria-label={t('common.close')} />} />
       </div>
-      {onSubmit ? <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">{body}</form> : body}
+      {action ? <form action={action} className="flex min-h-0 flex-1 flex-col">{body}</form> : onSubmit ? <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">{body}</form> : body}
     </>
   )
 }

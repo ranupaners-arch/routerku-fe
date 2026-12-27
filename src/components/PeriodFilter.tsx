@@ -2,6 +2,7 @@ import { Input, Select } from '@cloudflare/kumo'
 import { GlobeIcon, XIcon } from '@phosphor-icons/react'
 import { useSearchParams } from 'react-router-dom'
 import { getLocale, useI18n, type MessageKey } from '../i18n'
+import { dateFormat } from '../lib/format'
 import { dayIn, dayToInput, inputToDay, offsetLabel, shiftDay, startOfDayIn, useTimezone, weekdayMon0, type Day } from '../lib/timezone'
 
 export const RANGES = ['today', 'yesterday', 'week', 'month', 'last30', 'custom'] as const
@@ -56,8 +57,8 @@ function instant(v: string | null) {
 
 /** `since`–`until` as a short label in `tz`, e.g. "9 Dec 14:00 – 15:00". */
 export function formatSpan(since: Date, until: Date, tz: string, locale = getLocale()) {
-  const day = new Intl.DateTimeFormat(locale, { timeZone: tz, day: 'numeric', month: 'short' })
-  const time = new Intl.DateTimeFormat(locale, { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const day = dateFormat({ timeZone: tz, day: 'numeric', month: 'short' }, locale)
+  const time = dateFormat({ timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, locale)
   // `until` is exclusive: a bucket ending at midnight reads "… – 24:00" as the same day.
   const sameDay = day.format(since) === day.format(new Date(until.getTime() - 1))
   const end = time.format(until).replace(/^00:00$/, sameDay ? '24:00' : '00:00')

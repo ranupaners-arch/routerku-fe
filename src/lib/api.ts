@@ -297,7 +297,7 @@ export interface BillingMethod {
  *  it), so pages reuse it for a minute instead of refetching on every visit. */
 export const billingConfigQuery = {
   queryKey: ['billing-config'],
-  queryFn: () => api<BillingConfig>('/billing/config'),
+  queryFn: ({ signal }: { signal: AbortSignal }) => api<BillingConfig>('/billing/config', { signal }),
   staleTime: 60_000,
 }
 

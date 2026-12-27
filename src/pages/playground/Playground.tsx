@@ -22,7 +22,7 @@ import { api, billingConfigQuery, type FreeAllowance, type PackagesView, type Pu
 import { useAuth } from '../../lib/auth'
 import { formatNumber } from '../../lib/format'
 import { useMediaQuery } from '../../lib/useMediaQuery'
-import { useModels } from '../Models'
+import { useModels } from '../../lib/models'
 import {
   ACCEPT,
   FILES_ENABLED,
@@ -205,11 +205,9 @@ function PendingFiles({ files, onRemove }: { files: PendingFile[]; onRemove: (id
 }
 
 /** Rounded composer: files and message box on top; attach / model / thinking / parameters / send below. */
-function Composer({ value, onChange, onKeyDown, onSend, onStop, running, disabled, toolbar, files, canAttach, onFiles, onRemoveFile, warning }: {
-  value: string
-  onChange: (v: string) => void
-  onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => void
-  onSend: () => void
+function Composer({ onInputChange, onSend, onStop, running, disabled, toolbar, files, canAttach, onFiles, onRemoveFile, warning }: {
+  onInputChange: (v: string) => void
+  onSend: (text: string) => void
   onStop: () => void
   running: boolean
   disabled: boolean
@@ -225,7 +223,14 @@ function Composer({ value, onChange, onKeyDown, onSend, onStop, running, disable
   const { t } = useI18n()
   const picker = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
-  const rows = Math.min(8, Math.max(1, value.split('\n').length))
+  // Input state lives here so typing re-renders only the composer, not the thread.
+  const [value, setValue] = useState('')
+  const change = (v: string) => { setValue(v); onInputChange(v) }
+  const submit = () => { const text = value; change(''); onSend(text) }
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() }
+    else if (e.key === 'Escape' && running) onStop()
+  }
   const canSend = (!!value.trim() || files.length > 0) && !disabled && !warning
   return (
     <div className="mx-auto w-full max-w-3xl">
@@ -257,13 +262,13 @@ function Composer({ value, onChange, onKeyDown, onSend, onStop, running, disable
             }
           }}
           aria-label={t('pg.placeholder')}
-          rows={rows}
+          rows={1}
           value={value}
           disabled={disabled}
           placeholder={t('pg.placeholder')}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => change(e.target.value)}
           onKeyDown={onKeyDown}
-          className="block max-h-60 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[15px] leading-6 text-kumo-default outline-none placeholder:text-kumo-placeholder disabled:opacity-60 sm:px-5 sm:pt-4"
+          className="block max-h-60 w-full resize-none [field-sizing:content] bg-transparent px-4 pt-3.5 pb-1 text-[15px] leading-6 text-kumo-default outline-none placeholder:text-kumo-placeholder disabled:opacity-60 sm:px-5 sm:pt-4"
         />
         {warning && <p className="px-4 pt-1 text-xs text-kumo-danger sm:px-5">{warning}</p>}
         <div className="flex items-center gap-1 px-2 pt-1 pb-2 sm:px-2.5 sm:pb-2.5">
@@ -307,7 +312,7 @@ function Composer({ value, onChange, onKeyDown, onSend, onStop, running, disable
               icon={<ArrowUpIcon weight="bold" />}
               aria-label={t('pg.send')}
               disabled={!canSend}
-              onClick={onSend}
+              onClick={submit}
               className="ml-auto md:ml-0"
             />
           )}
@@ -344,8 +349,8 @@ function PlaygroundView({ userId }: { userId: string }) {
   const { data: billing } = useQuery(billingConfigQuery)
   const rate = billing?.idr_per_usd
   // Packages and free tokens pay for a model without credit, so they lift the empty-balance block.
-  const { data: packages } = useQuery({ queryKey: ['packages'], queryFn: () => api<PackagesView>('/packages') })
-  const { data: freeTokens } = useQuery({ queryKey: ['free-tokens'], queryFn: () => api<FreeAllowance[]>('/me/free-tokens') })
+  const { data: packages } = useQuery({ queryKey: ['packages'], queryFn: ({ signal }) => api<PackagesView>('/packages', { signal }) })
+  const { data: freeTokens } = useQuery({ queryKey: ['free-tokens'], queryFn: ({ signal }) => api<FreeAllowance[]>('/me/free-tokens', { signal }) })
   const isDesktop = useMediaQuery('(min-width: 1024px)')
   const [state, setState] = useState<PlaygroundState>(() => loadState(userId))
   const { params, showParams, showHistory } = state
@@ -358,7 +363,7 @@ function PlaygroundView({ userId }: { userId: string }) {
   const toast = useToast()
   const [files, setFiles] = useState<PendingFile[]>([])
   const visionBlocked = !supportsVision && needsVision(files.map((f) => f.attachment))
-  const [input, setInput] = useState('')
+  const inputRef = useRef('')
   const [runningId, setRunningId] = useState<string | null>(null)
   const running = runningId != null
   const controller = useRef<AbortController | null>(null)
@@ -503,7 +508,7 @@ function PlaygroundView({ userId }: { userId: string }) {
     const sending = files
     if ((!text && sending.length === 0) || running || !conv.model || visionBlocked) return
     const attachments = sending.map((f) => f.attachment)
-    setInput('')
+    inputRef.current = ''
     setFiles([])
     await Promise.all(sending.map((f) => saveAttachmentData(f.attachment.id, f.data)))
     const data = await historyData(conv)
@@ -558,26 +563,18 @@ function PlaygroundView({ userId }: { userId: string }) {
     const fresh = newConversation(conv.model)
     setState((s) => ({ ...s, conversations: [fresh], activeId: fresh.id }))
   }
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault()
-      send(input)
-    } else if (e.key === 'Escape' && running) {
-      stop()
-    }
-  }
-
   const setParams = (p: Params) => setState((s) => ({ ...s, params: p }))
   const totals = conv.messages.reduce(
     (acc, m) => ({ cost: acc.cost + (m.stats?.cost ?? 0), tokens: acc.tokens + (m.stats ? m.stats.promptTokens + m.stats.completionTokens : 0) }),
     { cost: 0, tokens: 0 },
   )
-  const codeBody = buildRequest(
+  // Built only when the code dialog opens, not on every render/keystroke.
+  const getCodeBody = () => buildRequest(
     conv,
     params,
     caps,
     new Map(files.map((f) => [f.attachment.id, f.data])),
-    conv.messages.length && !files.length ? undefined : { content: input.trim() || 'Hello!', attachments: files.map((f) => f.attachment) },
+    conv.messages.length && !files.length ? undefined : { content: inputRef.current.trim() || 'Hello!', attachments: files.map((f) => f.attachment) },
   )
   const balance = me?.balance_nano ?? 0
   const noBalance = balance <= 0
@@ -673,7 +670,7 @@ function PlaygroundView({ userId }: { userId: string }) {
               {t('pg.sessionTotal', { cost: formatCost(totals.cost), tokens: formatNumber(totals.tokens) })}
             </span>
           )}
-          {!isDecision && <CodeDialog body={codeBody} disabled={!conv.model} compact={!isDesktop} />}
+          {!isDecision && <CodeDialog getBody={getCodeBody} disabled={!conv.model} compact={!isDesktop} />}
           <Button size="sm" variant="secondary" icon={<NotePencilIcon />} onClick={newChat}>{t('pg.newChat')}</Button>
         </header>
 
@@ -701,10 +698,8 @@ function PlaygroundView({ userId }: { userId: string }) {
 
           <footer className="shrink-0 border-t border-kumo-hairline bg-kumo-recessed/50 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-3">
             <Composer
-              value={input}
-              onChange={setInput}
-              onKeyDown={onKeyDown}
-              onSend={() => send(input)}
+              onInputChange={(v) => { inputRef.current = v }}
+              onSend={(text) => send(text)}
               onStop={stop}
               running={running}
               disabled={blocked}
