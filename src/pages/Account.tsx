@@ -287,27 +287,17 @@ export function ResetPassword() {
 
 /** Halaman privasi/ketentuan dasar, ditautkan dari login dan footer. */
 export function Legal({ kind }: { kind: 'privacy' | 'terms' }) {
+  const { t } = useI18n()
   const privacy = kind === 'privacy'
+  const paragraphs = privacy
+    ? [t('legal.privacy1'), t('legal.privacy2'), t('legal.privacy3'), t('legal.privacy4')]
+    : [t('legal.terms1'), t('legal.terms2'), t('legal.terms3'), t('legal.terms4')]
   return (
     <Shell>
       <div className="space-y-3 text-sm text-kumo-default">
-        <Text variant="heading" as="h1">{privacy ? 'Kebijakan Privasi' : 'Ketentuan Layanan'}</Text>
-        {privacy ? (
-          <>
-            <p>KukerKey menyimpan data akun (nama, email), saldo dan riwayat transaksi, metadata pemakaian API (model, jumlah token, biaya, waktu), serta catatan keamanan. Isi prompt dan respons model tidak disimpan.</p>
-            <p>Permintaan API diteruskan ke penyedia model yang dipilih. Model berlabel ZDR di katalog tidak menyimpan data di penyedia; model lain mengikuti kebijakan penyedianya masing-masing.</p>
-            <p>Data dipakai untuk menjalankan layanan, penagihan, dukungan, dan pencegahan penyalahgunaan. Data tidak dijual. Akun dan data terkait bisa dihapus dari halaman Pengaturan.</p>
-            <p>Pertanyaan soal data pribadi: hubungi dukungan lewat halaman Support di dashboard.</p>
-          </>
-        ) : (
-          <>
-            <p>Dengan memakai KukerKey, Anda setuju memakai API sesuai hukum yang berlaku dan tidak menyalahgunakan layanan, termasuk spam, penipuan, atau mencoba mengakses akun dan sistem orang lain.</p>
-            <p>Saldo bersifat prabayar dalam Rupiah. Pemakaian model dipotong dari saldo, paket token, atau kuota gratis sesuai urutan yang berlaku. Harga model tampil di katalog sebelum pemakaian.</p>
-            <p>Selama pembayaran masih berlabel sandbox, transaksi adalah uji coba dan bukan pembayaran uang asli. Layanan bisa dibatasi atau dihentikan bila terjadi penyalahgunaan atau saldo habis.</p>
-            <p>Ketersediaan model mengikuti penyedia upstream dan bisa berubah. Batas rate limit per akun dan per API key berlaku untuk semua pengguna.</p>
-          </>
-        )}
-        <Link href="/login">Kembali masuk</Link>
+        <Text variant="heading" as="h1">{privacy ? t('legal.privacyTitle') : t('legal.termsTitle')}</Text>
+        {paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+        <Link href="/login">{t('legal.backToLogin')}</Link>
       </div>
     </Shell>
   )

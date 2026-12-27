@@ -890,6 +890,19 @@ export const id = {
   'invoice.topupDetail': 'Saldo masuk: {credit}',
   'invoice.packageItem': 'Paket token: {name}',
   'invoice.footer': 'Invoice ini dibuat secara elektronik dan sah tanpa tanda tangan.',
+  'auth.registeredBanner': "Email ini sudah terdaftar dan terverifikasi. Masuk dengan akun yang sudah ada, atau reset password bila lupa.",
+  'auth.passkeyUnsupported': "Browser atau perangkat ini belum mendukung passkey. Masuk dengan email atau Google.",
+  'legal.privacyTitle': "Kebijakan Privasi",
+  'legal.termsTitle': "Ketentuan Layanan",
+  'legal.backToLogin': "Kembali masuk",
+  'legal.privacy1': "KukerKey menyimpan data akun (nama, email), saldo dan riwayat transaksi, metadata pemakaian API (model, jumlah token, biaya, waktu), serta catatan keamanan. Isi prompt dan respons model tidak disimpan.",
+  'legal.privacy2': "Permintaan API diteruskan ke penyedia model yang dipilih. Model berlabel ZDR di katalog tidak menyimpan data di penyedia; model lain mengikuti kebijakan penyedianya masing-masing.",
+  'legal.privacy3': "Data dipakai untuk menjalankan layanan, penagihan, dukungan, dan pencegahan penyalahgunaan. Data tidak dijual. Akun dan data terkait bisa dihapus dari halaman Pengaturan.",
+  'legal.privacy4': "Pertanyaan soal data pribadi: hubungi dukungan lewat halaman Bantuan di dashboard.",
+  'legal.terms1': "Dengan memakai KukerKey, Anda setuju memakai API sesuai hukum yang berlaku dan tidak menyalahgunakan layanan, termasuk spam, penipuan, atau mencoba mengakses akun dan sistem orang lain.",
+  'legal.terms2': "Saldo bersifat prabayar dalam Rupiah. Pemakaian model dipotong dari saldo, paket token, atau kuota gratis sesuai urutan yang berlaku. Harga model tampil di katalog sebelum pemakaian.",
+  'legal.terms3': "Selama pembayaran masih berlabel sandbox, transaksi adalah uji coba dan bukan pembayaran uang asli. Layanan bisa dibatasi atau dihentikan bila terjadi penyalahgunaan atau saldo habis.",
+  'legal.terms4': "Ketersediaan model mengikuti penyedia upstream dan bisa berubah. Batas rate limit per akun dan per API key berlaku untuk semua pengguna.",
 }
 
 export type Messages = Record<keyof typeof id, string>

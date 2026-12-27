@@ -61,7 +61,14 @@ function PasskeyButton({ onMfa, onError }: { onMfa: (c: MfaChallenge) => void; o
   const navigate = useNavigate()
   const location = useLocation()
   const [busy, setBusy] = useState(false)
-  if (!passkeySupported()) return null
+  if (!passkeySupported()) return (
+    <div className="space-y-2">
+      <Button type="button" variant="secondary" className="w-full justify-center" icon={<PasskeyIcon />} disabled>
+        {t('auth.passkey')}
+      </Button>
+      <div className="text-center"><Text variant="secondary" size="sm">{t('auth.passkeyUnsupported')}</Text></div>
+    </div>
+  )
   return (
     <Button
       type="button"
@@ -199,7 +206,7 @@ function AuthForm({ mode }: { mode: 'login' | 'register' }) {
 
       {oauthErrorText && <Banner variant="error" icon={<WarningCircleIcon weight="fill" />} description={oauthErrorText} />}
       {isLogin && params.get('verified') && <Banner variant="default" description={t('verify.doneSignIn')} />}
-      {isLogin && params.get('registered') && <Banner variant="default" description="Email ini sudah terdaftar dan terverifikasi. Masuk dengan akun yang sudah ada, atau reset password bila lupa." />}
+      {isLogin && params.get('registered') && <Banner variant="default" description={t('auth.registeredBanner')} />}
 
       <div className="space-y-4">
         {isLoading ? (
