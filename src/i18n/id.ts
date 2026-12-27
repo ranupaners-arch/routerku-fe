@@ -471,6 +471,7 @@ export const id = {
   'usage.logs': 'Request Logs',
   'usage.logsCount': '{n} request',
   'usage.clearFilters': 'Reset filter',
+  'usage.exportCsv': 'Export CSV',
   'qs.subtitle': 'Mulai panggil API dalam beberapa menit.',
   'credits.topUpButton': 'Top up',
   'credits.modalTitle': 'Isi saldo',

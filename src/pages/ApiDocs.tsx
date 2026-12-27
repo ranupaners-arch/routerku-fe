@@ -178,6 +178,69 @@ claude`,
     response: `{ "model": "typesafe/jev-1.14.0", "answers": { "is_refund": { "type": "noul", "noul": 0.98 } }, "usage": { "input_tokens": 279, "output_tokens": 22, "cost": 0.000012 } }`,
   },
   {
+    id: 'count-tokens',
+    method: 'POST',
+    path: '/messages/count_tokens',
+    title: 'Count Tokens (Anthropic)',
+    summary: 'Estimate the input tokens of a Messages request before sending it. Free: not billed and not recorded in usage.',
+    compat: 'Anthropic Messages',
+    fields: [
+      { name: 'model', type: 'string', desc: 'Any chat model ID.' },
+      { name: 'system', type: 'string | array', desc: 'System prompt, counted like in Messages.' },
+      { name: 'messages', type: 'array', desc: 'Same message blocks as POST /messages.' },
+      { name: 'tools', type: 'array', desc: 'Client tools, counted when present.' },
+    ],
+    example: (_base, origin) => `curl ${origin}/v1/messages/count_tokens \\
+  -H "x-api-key: $API_KEY" \\
+  -H "anthropic-version: 2023-06-01" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "claude-haiku-4-5", "messages": [{"role": "user", "content": "Halo!"}]}'`,
+    response: `{ "input_tokens": 9 }`,
+  },
+  {
+    id: 'images-generations',
+    method: 'POST',
+    path: '/images/generations',
+    title: 'Image Generations',
+    summary: 'Generate images from a text prompt. Only image models in the catalog work here; check GET /models for mode and prices first.',
+    compat: 'OpenAI Images',
+    fields: [
+      { name: 'model', type: 'string', desc: 'An image model ID from GET /models.' },
+      { name: 'prompt', type: 'string', desc: 'What to draw.' },
+      { name: 'n', type: 'integer', desc: 'Number of images, where the model supports it.' },
+      { name: 'size', type: 'string', desc: 'e.g. 1024x1024, model dependent.' },
+      { name: 'response_format', type: 'string', desc: 'url or b64_json, model dependent.' },
+    ],
+    example: (base) => `curl ${base}/images/generations \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "<image-model>", "prompt": "Kucing oren memakai peci hitam", "size": "1024x1024"}'`,
+    response: `{ "created": 1767225600, "data": [{ "url": "https://…" }], "usage": { "input_tokens": 12, "output_tokens": 1024 } }`,
+    notes: ['Billed from the usage the provider returns, like chat. A model that is not in the catalog returns 404.'],
+  },
+  {
+    id: 'images-edits',
+    method: 'POST',
+    path: '/images/edits',
+    title: 'Image Edits',
+    summary: 'Edit an uploaded image with a prompt (multipart form). Only image models in the catalog work here.',
+    compat: 'OpenAI Images',
+    fields: [
+      { name: 'model', type: 'string', desc: 'An image model ID from GET /models.' },
+      { name: 'image', type: 'file', desc: 'The image to edit (PNG/WebP/JPG, model dependent).' },
+      { name: 'prompt', type: 'string', desc: 'What to change.' },
+      { name: 'mask', type: 'file', desc: 'Optional mask for the area to edit.' },
+      { name: 'size', type: 'string', desc: 'e.g. 1024x1024, model dependent.' },
+    ],
+    example: (base) => `curl ${base}/images/edits \\
+  -H "Authorization: Bearer $API_KEY" \\
+  -F model="<image-model>" \\
+  -F image=@foto.png \\
+  -F prompt="Ganti latar jadi pantai saat senja"`,
+    response: `{ "created": 1767225600, "data": [{ "b64_json": "…" }], "usage": { "input_tokens": 64, "output_tokens": 1024 } }`,
+    notes: ['Multipart body is forwarded as-is. Billed from the usage the provider returns, like chat.'],
+  },
+  {
     id: 'models',
     method: 'GET',
     path: '/models',

@@ -1,5 +1,5 @@
 import { Button, ChartPalette, Empty, LayerCard, Loader, Pagination, Select, Tabs, Text, TimeseriesChart } from '@cloudflare/kumo'
-import { ChartLineUpIcon, LightningIcon } from '@phosphor-icons/react'
+import { ChartLineUpIcon, DownloadSimpleIcon, LightningIcon } from '@phosphor-icons/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -7,7 +7,7 @@ import { PageHeader } from '../components/ui'
 import { PeriodFilter, TimezoneNote, usePeriod } from '../components/PeriodFilter'
 import { getLocale, useI18n } from '../i18n'
 import { useTimezone } from '../lib/timezone'
-import { api, billingConfigQuery, type LogPage, type UsageFilters, type UsageLog, type UsageSummary } from '../lib/api'
+import { api, billingConfigQuery, tokenStore, type LogPage, type UsageFilters, type UsageLog, type UsageSummary } from '../lib/api'
 import { echarts } from '../lib/echarts'
 import { RequestDetailDialog } from './RequestDetailDialog'
 import {
@@ -332,6 +332,16 @@ export default function Usage() {
         {filtered && (
           <Button variant="ghost" size="sm" onClick={() => f.set({ key: null, model: null })}>{t('usage.clearFilters')}</Button>
         )}
+        <Button variant="ghost" size="sm" icon={<DownloadSimpleIcon />} onClick={async () => {
+          const res = await fetch(`/api/usage/export.csv?${f.query}`, { headers: { Authorization: `Bearer ${tokenStore.get() ?? ''}` } })
+          if (!res.ok) return
+          const url = URL.createObjectURL(await res.blob())
+          const a = document.createElement('a')
+          a.href = url
+          a.download = 'kukerkey-usage.csv'
+          a.click()
+          URL.revokeObjectURL(url)
+        }}>{t('usage.exportCsv')}</Button>
       </div>
 
       {summary.error ? (

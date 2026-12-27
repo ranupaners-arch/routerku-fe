@@ -473,6 +473,7 @@ export const en: Messages = {
   'usage.logs': 'Request Logs',
   'usage.logsCount': '{n} requests',
   'usage.clearFilters': 'Reset filters',
+  'usage.exportCsv': 'Export CSV',
   'qs.subtitle': 'Start calling the API in a few minutes.',
   'credits.topUpButton': 'Top up',
   'credits.modalTitle': 'Top up balance',
