@@ -4,7 +4,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout, AuthLayout } from './components/Layout'
 import { useAuth } from './lib/auth'
 import { BrandingHead } from './lib/branding'
-import { AcceptInvite, ForgotPassword, ResetPassword, VerifyEmail } from './pages/Account'
+import { ForgotPassword, Legal, ResetPassword, VerifyEmail } from './pages/Account'
 import { AuthCallback, Login, Register } from './pages/Auth'
 
 // Every other page is its own chunk, loaded on first visit: a user never
@@ -70,7 +70,8 @@ export default function App() {
         <Route path="verify-email" element={<VerifyEmail />} />
         <Route path="forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
         <Route path="reset-password" element={<ResetPassword />} />
-        <Route path="accept-invite" element={<AcceptInvite />} />
+        <Route path="privacy" element={<Legal kind="privacy" />} />
+        <Route path="terms" element={<Legal kind="terms" />} />
       </Route>
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route path="dashboard" element={<Navigate to="/quickstart" replace />} />

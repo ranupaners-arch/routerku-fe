@@ -2,6 +2,8 @@ import { Banner, Button, Input, Link, Loader, Text } from '@cloudflare/kumo'
 import { AuthCard, AuthLogo } from '../components/AuthCard'
 import { WarningCircleIcon } from '@phosphor-icons/react'
 import { GoogleIcon } from '../components/GoogleIcon'
+import { PasskeyIcon } from '../components/PasskeyIcon'
+import { loginWithPasskey, passkeySupported } from '../lib/passkey'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -47,6 +49,41 @@ function GoogleButton() {
       }}
     >
       {t('auth.google')}
+    </Button>
+  )
+}
+
+
+/** Tombol passkey login KukerKey, ikon passkey wajib tampil, jangan dihapus (Ranupane 27 Des 2026). */
+function PasskeyButton({ onMfa, onError }: { onMfa: (c: MfaChallenge) => void; onError: (e: unknown) => void }) {
+  const { t } = useI18n()
+  const { acceptToken } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [busy, setBusy] = useState(false)
+  if (!passkeySupported()) return null
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      className="w-full justify-center"
+      icon={<PasskeyIcon />}
+      loading={busy}
+      onClick={async () => {
+        setBusy(true)
+        try {
+          const res = await loginWithPasskey()
+          if (res.mfa_required && res.mfa_token) { onMfa({ token: res.mfa_token, setup: !!res.mfa_setup_required }); return }
+          acceptToken(res.token!)
+          navigate((location.state as { from?: string } | null)?.from ?? '/quickstart', { replace: true })
+        } catch (err) {
+          if ((err as { name?: string })?.name !== 'NotAllowedError') onError(err)
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      {t('auth.passkey')}
     </Button>
   )
 }
@@ -109,6 +146,7 @@ function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         setPassword('')
         if ('mfa' in step) setChallenge(step.mfa)
         else if ('approvalPending' in step) setPending(true)
+        else if ('alreadyRegistered' in step) navigate('/login?registered=1', { replace: true })
         else setVerifyEmail(step.verifyEmail)
         return
       }
@@ -145,6 +183,7 @@ function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   // Login always offers the password form so admins can get in even when it's disabled for users.
   const showEmailForm = isLogin || (methods?.email_password ?? true)
   const showGoogle = !!methods?.google && !registrationClosed
+  const showPasskey = isLogin && !!methods?.passkey
 
   const footer = isLogin
     ? methods?.registration !== false && <Text variant="secondary" size="sm">{t('auth.noAccount')} <Link href="/register">{t('auth.register')}</Link></Text>
@@ -160,6 +199,7 @@ function AuthForm({ mode }: { mode: 'login' | 'register' }) {
 
       {oauthErrorText && <Banner variant="error" icon={<WarningCircleIcon weight="fill" />} description={oauthErrorText} />}
       {isLogin && params.get('verified') && <Banner variant="default" description={t('verify.doneSignIn')} />}
+      {isLogin && params.get('registered') && <Banner variant="default" description="Email ini sudah terdaftar dan terverifikasi. Masuk dengan akun yang sudah ada, atau reset password bila lupa." />}
 
       <div className="space-y-4">
         {isLoading ? (
@@ -169,7 +209,8 @@ function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         ) : (
           <>
             {showGoogle && <GoogleButton />}
-            {showGoogle && showEmailForm && (
+            {showPasskey && <PasskeyButton onMfa={setChallenge} onError={setError} />}
+            {(showGoogle || showPasskey) && showEmailForm && (
               <div className="flex items-center gap-3 text-xs uppercase text-kumo-subtle">
                 <span className="h-px flex-1 bg-kumo-hairline" />
                 {t('auth.or')}

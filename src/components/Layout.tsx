@@ -51,6 +51,8 @@ function ThemeToggle() {
   )
 }
 
+// Tombol bahasa Indonesia/English. Wajib ada di login dan dashboard,
+// jangan dihapus (perintah Ranupane 27 Des 2026).
 function LanguageMenu() {
   const { lang, setLang, t } = useI18n()
   return (

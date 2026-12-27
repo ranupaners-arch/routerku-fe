@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /login
+Allow: /register
+Allow: /privacy
+Allow: /terms
+Disallow: /api/
+Sitemap: https://api.kukerjain.dev/sitemap.xml

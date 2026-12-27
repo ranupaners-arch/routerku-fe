@@ -45,12 +45,12 @@ const ENDPOINTS: Endpoint[] = [
   -H "Authorization: Bearer $API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "gpt-5-mini",
+    "model": "deepseek-flash",
     "messages": [{"role": "user", "content": "Halo!"}]
   }'`,
     response: `{
   "id": "chatcmpl-…",
-  "model": "gpt-5-mini",
+  "model": "deepseek-flash",
   "choices": [{ "index": 0, "message": { "role": "assistant", "content": "Halo! Ada yang bisa dibantu?" }, "finish_reason": "stop" }],
   "usage": { "prompt_tokens": 9, "completion_tokens": 12, "total_tokens": 21, "cost": 0.0000315 }
 }`,
@@ -73,7 +73,7 @@ const ENDPOINTS: Endpoint[] = [
     example: (base) => `curl ${base}/responses \\
   -H "Authorization: Bearer $API_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"model": "gpt-5-mini", "input": "Write a haiku about Jakarta."}'`,
+  -d '{"model": "deepseek-flash", "input": "Write a haiku about Jakarta."}'`,
     notes: [
       'Every chat model works here. Models whose provider has no Responses API (some DeepSeek and GLM variants) are served through Chat Completions automatically, including streaming and tools.',
       'Requests are stateless: previous_response_id is not supported, send the conversation instead.',
@@ -103,7 +103,7 @@ const ENDPOINTS: Endpoint[] = [
 # Claude Code
 export ANTHROPIC_BASE_URL="${origin}"
 export ANTHROPIC_AUTH_TOKEN="$API_KEY"
-export ANTHROPIC_MODEL="claude-sonnet-5"
+export ANTHROPIC_MODEL="claude-haiku-4-5"
 claude`,
     notes: ['POST /messages/count_tokens returns an estimate and is free.', 'Errors use the Anthropic shape: {"type":"error","error":{"type":…,"message":…}}.'],
   },
@@ -115,7 +115,7 @@ claude`,
     summary: 'Turn text into vectors for search, clustering and RAG. Only embedding models work here.',
     compat: 'OpenAI Embeddings',
     fields: [
-      { name: 'model', type: 'string', desc: 'An embedding model, e.g. text-embedding-3-small or gemini/gemini-embedding-001.' },
+      { name: 'model', type: 'string', desc: 'An embedding model from GET /models, e.g. text-embedding-3-small.' },
       { name: 'input', type: 'string | array', desc: 'One text or a list of texts.' },
       { name: 'dimensions', type: 'integer', desc: 'Shorter vectors, where the model supports it.' },
     ],
@@ -124,58 +124,6 @@ claude`,
   -H "Content-Type: application/json" \\
   -d '{"model": "text-embedding-3-small", "input": ["hello", "world"]}'`,
     response: `{ "object": "list", "data": [{ "index": 0, "embedding": [0.0123, …] }, …], "usage": { "prompt_tokens": 2, "total_tokens": 2, "cost": 0.00000004 } }`,
-  },
-  {
-    id: 'decisions',
-    method: 'POST',
-    path: '/decisions',
-    title: 'Decisions',
-    summary: 'Ask a decision model (e.g. jev) typed questions about an input and get probabilities back instead of text: yes/no (predicate), a pick from a list (choice) or a level (score). Ideal for routing, triage and guardrails.',
-    compat: 'OpenAI Decisions (LiteLLM)',
-    fields: [
-      { name: 'model', type: 'string', desc: 'A decision model such as jev-1.13.0.' },
-      { name: 'input', type: 'string | array', desc: 'The text to judge, or messages with input_text parts.' },
-      { name: 'questions', type: 'array', desc: '1–128 questions: predicate, choice (choices), score (levels). Answers come back in the same order.' },
-    ],
-    example: (base) => `curl ${base}/decisions \\
-  -H "Authorization: Bearer $API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "model": "jev-1.13.0",
-    "input": "Customer: I was charged twice for order #4411, please refund one today.",
-    "questions": [
-      {"type": "predicate", "name": "is_refund", "instructions": "Is the customer asking for a refund?"},
-      {"type": "choice", "name": "urgency", "instructions": "How urgent?", "choices": [{"value": "low"}, {"value": "high"}]},
-      {"type": "score", "name": "frustration", "instructions": "How frustrated?", "levels": [{"label": "calm"}, {"label": "annoyed"}, {"label": "angry"}]}
-    ]
-  }'`,
-    response: `{
-  "model": "jev-1.13.0",
-  "answers": [
-    { "type": "predicate", "name": "is_refund", "probability": 0.99 },
-    { "type": "choice", "name": "urgency", "choice": "high", "probabilities": [{ "value": "low", "probability": 0.07 }, { "value": "high", "probability": 0.93 }], "confidence": 0.86 },
-    { "type": "score", "name": "frustration", "score": 0.5, "probabilities": [ … ], "confidence": 0.25 }
-  ],
-  "usage": { "input_tokens": 358, "output_tokens": 66, "cost": 0.00002 }
-}`,
-    notes: ['No streaming.', 'A question the model will not answer comes back as {"type": "refusal"}.'],
-  },
-  {
-    id: 'systemone',
-    method: 'POST',
-    path: '/systemone',
-    title: 'System One',
-    summary: "The same decision models in TypeSafe's System One format: a state and named questions (noul, choice, score).",
-    compat: 'TypeSafe System One (LiteLLM)',
-    example: (base) => `curl ${base}/systemone \\
-  -H "Authorization: Bearer $API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "model": "typesafe/jev-1.14.0",
-    "state": "I was charged twice, refund please",
-    "questions": {"is_refund": {"type": "noul", "instructions": "Is this a refund request?"}}
-  }'`,
-    response: `{ "model": "typesafe/jev-1.14.0", "answers": { "is_refund": { "type": "noul", "noul": 0.98 } }, "usage": { "input_tokens": 279, "output_tokens": 22, "cost": 0.000012 } }`,
   },
   {
     id: 'count-tokens',
@@ -198,54 +146,11 @@ claude`,
     response: `{ "input_tokens": 9 }`,
   },
   {
-    id: 'images-generations',
-    method: 'POST',
-    path: '/images/generations',
-    title: 'Image Generations',
-    summary: 'Generate images from a text prompt. Only image models in the catalog work here; check GET /models for mode and prices first.',
-    compat: 'OpenAI Images',
-    fields: [
-      { name: 'model', type: 'string', desc: 'An image model ID from GET /models.' },
-      { name: 'prompt', type: 'string', desc: 'What to draw.' },
-      { name: 'n', type: 'integer', desc: 'Number of images, where the model supports it.' },
-      { name: 'size', type: 'string', desc: 'e.g. 1024x1024, model dependent.' },
-      { name: 'response_format', type: 'string', desc: 'url or b64_json, model dependent.' },
-    ],
-    example: (base) => `curl ${base}/images/generations \\
-  -H "Authorization: Bearer $API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"model": "<image-model>", "prompt": "Kucing oren memakai peci hitam", "size": "1024x1024"}'`,
-    response: `{ "created": 1767225600, "data": [{ "url": "https://…" }], "usage": { "input_tokens": 12, "output_tokens": 1024 } }`,
-    notes: ['Billed from the usage the provider returns, like chat. A model that is not in the catalog returns 404.'],
-  },
-  {
-    id: 'images-edits',
-    method: 'POST',
-    path: '/images/edits',
-    title: 'Image Edits',
-    summary: 'Edit an uploaded image with a prompt (multipart form). Only image models in the catalog work here.',
-    compat: 'OpenAI Images',
-    fields: [
-      { name: 'model', type: 'string', desc: 'An image model ID from GET /models.' },
-      { name: 'image', type: 'file', desc: 'The image to edit (PNG/WebP/JPG, model dependent).' },
-      { name: 'prompt', type: 'string', desc: 'What to change.' },
-      { name: 'mask', type: 'file', desc: 'Optional mask for the area to edit.' },
-      { name: 'size', type: 'string', desc: 'e.g. 1024x1024, model dependent.' },
-    ],
-    example: (base) => `curl ${base}/images/edits \\
-  -H "Authorization: Bearer $API_KEY" \\
-  -F model="<image-model>" \\
-  -F image=@foto.png \\
-  -F prompt="Ganti latar jadi pantai saat senja"`,
-    response: `{ "created": 1767225600, "data": [{ "b64_json": "…" }], "usage": { "input_tokens": 64, "output_tokens": 1024 } }`,
-    notes: ['Multipart body is forwarded as-is. Billed from the usage the provider returns, like chat.'],
-  },
-  {
     id: 'models',
     method: 'GET',
     path: '/models',
     title: 'Models',
-    summary: 'Every model you can call, with prices per token and what it supports (mode: chat, embedding or decision; vision; thinking). Send anthropic-version to get the Anthropic list shape.',
+    summary: 'Every model you can call, with prices per token and what it supports (mode: chat or embedding; vision and thinking where the model supports them). Send anthropic-version to get the Anthropic list shape.',
     compat: 'OpenAI Models',
     example: (base) => `curl ${base}/models -H "Authorization: Bearer $API_KEY"`,
   },

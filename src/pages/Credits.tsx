@@ -418,6 +418,9 @@ export default function Credits() {
         {cfg && !cfg.enabled && (
           <Banner variant="secondary" icon={<ProhibitIcon weight="fill" />} title={t('credits.unavailableTitle')} description={t('credits.unavailableDesc')} />
         )}
+        {cfg?.sandbox && (
+          <Banner variant="alert" icon={<WarningCircleIcon weight="fill" />} title="Pembayaran sandbox" description="Top-up QRIS saat ini masih mode sandbox (uji coba), bukan pembayaran uang asli. Saldo hasil top-up sandbox hanya untuk pengujian." />
+        )}
         {pending && (
           <Banner
             variant="alert"

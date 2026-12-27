@@ -1,53 +1,28 @@
 import { Badge, Banner, Button, Checkbox, Dialog, Empty, LayerCard, LinkButton, Meter, Table, Text } from '@cloudflare/kumo'
-import { ArrowSquareOutIcon, ClockIcon, CreditCardIcon, InfoIcon, PackageIcon, ShoppingCartIcon, WalletIcon, WarningCircleIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowSquareOutIcon, ClockIcon, InfoIcon, PackageIcon, ShoppingCartIcon, WalletIcon, WarningCircleIcon, XIcon } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ModelChips } from '../components/ModelChips'
 import { PackageModels, PackageStatusBadge, Tokens } from '../components/Packages'
 import { DIALOG_FIT, DialogShell, ErrorBanner, PageHeader, Panel, useToast } from '../components/ui'
-import { PaymentMethodPicker } from '../components/PaymentMethodPicker'
-import { billingMethods, defaultMethod, methodKey, methodLabel, minorPerUnit, processingFee } from '../lib/payment'
 import { useI18n } from '../i18n'
 import { api, billingConfigQuery, post, type BillingConfig, type Package, type PackageOrder, type PackagesView, type Topup, type UserPackage } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { chargeFor, formatBalance, formatCompact, formatDate, formatMinor, formatMoney, formatNumber, formatPaid, formatRelative } from '../lib/format'
+import { formatBalance, formatCompact, formatDate, formatMoney, formatNumber, formatPaid, formatRelative } from '../lib/format'
 import { QrDialog } from './Credits'
 
-type Method = 'balance' | 'payment'
-
-/** Choose how to pay for a package: from the balance, or straight through the payment gateway. */
+/** Beli paket hanya dari saldo; gateway langsung tidak tersedia, top-up dulu. */
 function BuyDialog({ pkg, cfg }: { pkg: Package; cfg: BillingConfig | undefined }) {
   const { t } = useI18n()
   const toast = useToast()
   const qc = useQueryClient()
   const { me } = useAuth()
   const [open, setOpen] = useState(false)
-  const gateway = !!cfg?.enabled
-  const [method, setMethod] = useState<Method>('balance')
-  const methods = billingMethods(cfg)
-  const preferred = defaultMethod(cfg, methods)
-  const [payWith, setPayWith] = useState(preferred ? methodKey(preferred) : '')
-  const chosen = methods.find((m) => methodKey(m) === payWith) ?? methods[0]
   const balance = me?.balance_nano ?? 0
-  // Only comparable when the price is booked in today's currency.
   const short = (cfg == null || pkg.epoch === cfg.epoch) && balance < pkg.price_nano
-  // Paid through a channel with a processing fee: what the gateway charges (price plus fee),
-  // in its currency. Only known when the price is booked in today's currency.
-  const charge = (() => {
-    if (method !== 'payment' || !cfg || !chosen || pkg.epoch !== cfg.epoch) return null
-    const base = chargeFor(cfg, pkg.price_nano, chosen.pay_currency, false)
-    const minor = Math.round(base * minorPerUnit(chosen.pay_currency))
-    const fee = processingFee(chosen, minor)
-    if (fee <= 0) return null
-    const fmt = (n: number) => formatMinor(chosen.pay_currency, n)
-    return { fee: fmt(fee), total: fmt(minor + fee) }
-  })()
   const buy = useMutation({
     mutationFn: () =>
-      post<{ user_package?: UserPackage; balance_nano?: number; order?: Topup }>(`/packages/${pkg.id}/buy`, {
-        method,
-        ...(method === 'payment' && chosen ? { payment_method: chosen.method, pay_currency: chosen.pay_currency, provider: chosen.provider } : {}),
-      }),
+      post<{ user_package?: UserPackage; balance_nano?: number; order?: Topup }>(`/packages/${pkg.id}/buy`, { method: 'balance' }),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['packages'] })
       if (res.order) {
@@ -63,28 +38,16 @@ function BuyDialog({ pkg, cfg }: { pkg: Package; cfg: BillingConfig | undefined 
   })
   const onOpenChange = (o: boolean) => {
     setOpen(o)
-    if (o) {
-      setMethod('balance')
-      setPayWith(preferred ? methodKey(preferred) : '')
-      buy.reset()
-    }
+    if (o) buy.reset()
   }
-  const option = (value: Method, icon: ReactNode, title: string, desc: string, disabled = false) => (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={() => setMethod(value)}
-      aria-pressed={method === value}
-      className={`flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
-        method === value ? 'border-kumo-brand/50 bg-kumo-brand/10' : 'border-kumo-line hover:bg-kumo-tint'
-      }`}
-    >
+  const option = (icon: ReactNode, title: string, desc: string) => (
+    <div className="flex w-full items-start gap-3 rounded-lg border border-kumo-brand/50 bg-kumo-brand/10 px-4 py-3 text-left">
       <span className="mt-0.5 text-kumo-brand">{icon}</span>
       <span className="min-w-0">
         <span className="block text-sm font-medium text-kumo-strong">{title}</span>
         <span className="block text-xs text-kumo-subtle">{desc}</span>
       </span>
-    </button>
+    </div>
   )
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -106,7 +69,7 @@ function BuyDialog({ pkg, cfg }: { pkg: Package; cfg: BillingConfig | undefined 
             <>
               <Button type="button" variant="secondary" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
               <Button type="submit" variant="primary" loading={buy.isPending}>
-                {t(method === 'balance' ? 'pkg.payBalance' : 'pkg.payGateway', { amount: charge?.total ?? formatMoney(pkg.price_nano, pkg.epoch) })}
+                {t('pkg.payBalance', { amount: formatMoney(pkg.price_nano, pkg.epoch) })}
               </Button>
             </>
           }
@@ -125,37 +88,13 @@ function BuyDialog({ pkg, cfg }: { pkg: Package; cfg: BillingConfig | undefined 
                 <Text variant="secondary" size="sm">{t('pkg.priceLabel')}</Text>
                 <Text variant="mono" size="lg">{formatMoney(pkg.price_nano, pkg.epoch)}</Text>
               </div>
-              {charge && (
-                <>
-                  <div className="flex items-center justify-between">
-                    <Text variant="secondary" size="sm">{t('pay.processingFee')}</Text>
-                    <Text variant="mono">{charge.fee}</Text>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <Text variant="secondary" size="sm">{t('pay.total')}</Text>
-                    <Text variant="mono">{charge.total}</Text>
-                  </div>
-                </>
-              )}
             </div>
             <div className="space-y-2">
               <Text size="sm" bold>{t('pay.methodLabel')}</Text>
-              {option('balance', <WalletIcon size={20} />, t('pkg.methodBalance'), t('pkg.methodBalanceDesc', { amount: formatBalance(balance) }))}
-              {option(
-                'payment',
-                <CreditCardIcon size={20} />,
-                t('pkg.methodGateway'),
-                gateway
-                  ? t('pkg.methodGatewayDesc', {
-                      method: chosen ? methodLabel(chosen, methods) : (cfg?.payment_method ?? ''),
-                    })
-                  : t('pkg.methodGatewayOff'),
-                !gateway,
-              )}
+              {option(<WalletIcon size={20} />, t('pkg.methodBalance'), t('pkg.methodBalanceDesc', { amount: formatBalance(balance) }))}
             </div>
-            {method === 'payment' && methods.length > 0 && <PaymentMethodPicker methods={methods} value={payWith} onChange={setPayWith} />}
-            {method === 'balance' && short && <Banner variant="alert" icon={<WarningCircleIcon weight="fill" />} description={t('pkg.balanceShort')} />}
-            {method === 'payment' && <Banner variant="alert" icon={<WarningCircleIcon weight="fill" />} description={t('credits.noRefund')} />}
+            {short && <Banner variant="alert" icon={<WarningCircleIcon weight="fill" />} description={t('pkg.balanceShort')} />}
+            {cfg?.sandbox && <Banner variant="alert" icon={<WarningCircleIcon weight="fill" />} description="Pembayaran masih sandbox (uji coba), bukan uang asli." />}
             <ErrorBanner error={buy.error} />
           </div>
         </DialogShell>

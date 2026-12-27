@@ -2,6 +2,7 @@ import { Button, Input, Text } from '@cloudflare/kumo'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { PasswordInput } from '../components/PasswordInput'
+import { PasskeyPanel } from '../components/PasskeyPanel'
 import { TwoFactorPanel } from '../components/TwoFactor'
 import { ErrorBanner, PageHeader, Panel, useToast } from '../components/ui'
 import { useI18n } from '../i18n'
@@ -134,6 +135,7 @@ export default function Settings() {
         <ProfilePanel />
         <PasswordPanel />
         <TwoFactorPanel />
+        <PasskeyPanel />
       </div>
     </>
   )

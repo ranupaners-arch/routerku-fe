@@ -16,9 +16,19 @@ interface AuthCtx {
 }
 
 /** `null` when signed in; otherwise the step still needed. */
-export type NextStep = { mfa: MfaChallenge } | { verifyEmail: string } | { approvalPending: string } | null
+export type NextStep = { mfa: MfaChallenge } | { verifyEmail: string } | { approvalPending: string } | { alreadyRegistered: string } | null
 
-type AuthResponse = { token?: string; mfa?: MfaChallenge; verification_required?: boolean; approval_pending?: boolean; email?: string }
+type AuthResponse = {
+  token?: string
+  mfa?: MfaChallenge
+  mfa_required?: boolean
+  mfa_setup_required?: boolean
+  mfa_token?: string
+  verification_required?: boolean
+  approval_pending?: boolean
+  already_registered?: boolean
+  email?: string
+}
 
 const Ctx = createContext<AuthCtx | null>(null)
 
@@ -39,6 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const next = (res: AuthResponse, email: string): NextStep => {
     if (res.mfa) return { mfa: res.mfa }
+    // Shape adapter: mfa_required + mfa_token (+ mfa_setup_required).
+    if (res.mfa_required && res.mfa_token) return { mfa: { token: res.mfa_token, setup: !!res.mfa_setup_required } }
     if (res.verification_required) return { verifyEmail: res.email ?? email }
     if (res.approval_pending) return { approvalPending: res.email ?? email }
     if (res.token) acceptToken(res.token)
@@ -52,9 +64,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return next(await post<AuthResponse>('/auth/login', { email, password, turnstile_token }), email)
     },
     register: async (email, password, name, turnstile_token) => {
-      const res = await post<AuthResponse>('/auth/register', { email, password, name, turnstile_token, referral_code: referralCode() })
-      clearReferral()
-      return next(res, email)
+      try {
+        const res = await post<AuthResponse>('/auth/register', { email, password, name, turnstile_token, referral_code: referralCode() })
+        clearReferral()
+        return next(res, email)
+      } catch (err) {
+        // Sudah terdaftar + terverifikasi: arahkan login, bukan mentok.
+        // Belum verifikasi dijawab 200 verification_required oleh adapter.
+        const code = (err as { code?: string })?.code
+        if (code === 'email_registered_verified') return { alreadyRegistered: email }
+        if (code === 'email_registered_unverified') return { verifyEmail: email }
+        throw err
+      }
     },
     acceptToken,
     logout: () => {

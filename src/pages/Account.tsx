@@ -1,7 +1,7 @@
 import { Banner, Button, Input, LayerCard, Link, Loader, Text } from '@cloudflare/kumo'
-import { CheckCircleIcon, EnvelopeSimpleIcon, HourglassMediumIcon, LockKeyIcon, UserPlusIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, EnvelopeSimpleIcon, HourglassMediumIcon, LockKeyIcon, } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { PasswordInput } from '../components/PasswordInput'
 import { Turnstile } from '../components/Turnstile'
 import { useAuthMethods } from './Auth'
@@ -9,6 +9,7 @@ import { ErrorBanner, Logo } from '../components/ui'
 import { useI18n } from '../i18n'
 import { post } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { MfaStep, type MfaChallenge } from '../components/TwoFactor'
 
 /** Reads `#token=…` once and clears it from the address bar and history. */
 function useFragmentToken() {
@@ -41,6 +42,7 @@ export function CheckEmail({ email, onBack }: { email: string; onBack?: () => vo
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [resent, setResent] = useState(false)
+  const [challenge, setChallenge] = useState<MfaChallenge | null>(null)
   const siteKey = useAuthMethods().data?.turnstile_site_key ?? null
   const [captcha, setCaptcha] = useState<string | null>(null)
   const [captchaReset, setCaptchaReset] = useState(0)
@@ -49,7 +51,8 @@ export function CheckEmail({ email, onBack }: { email: string; onBack?: () => vo
     setBusy(true)
     setError(null)
     try {
-      const res = await post<{ token?: string; approval_pending?: boolean }>('/auth/verify-email', { email, code })
+      const res = await post<{ token?: string; approval_pending?: boolean; mfa_required?: boolean; mfa_setup_required?: boolean; mfa_token?: string }>('/auth/verify-email', { email, code })
+      if (res.mfa_required && res.mfa_token) { setChallenge({ token: res.mfa_token, setup: !!res.mfa_setup_required }); return }
       if (res.token) {
         acceptToken(res.token)
         navigate('/quickstart', { replace: true })
@@ -70,6 +73,13 @@ export function CheckEmail({ email, onBack }: { email: string; onBack?: () => vo
     } finally {
       setCaptchaReset((n) => n + 1)
     }
+  }
+  if (challenge) {
+    return (
+      <Shell>
+        <MfaStep challenge={challenge} onSession={(token) => { acceptToken(token); navigate('/quickstart', { replace: true }) }} />
+      </Shell>
+    )
   }
   return (
     <Shell>
@@ -124,15 +134,18 @@ export function VerifyEmail() {
   const { t } = useI18n()
   const { acceptToken } = useAuth()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const token = useFragmentToken()
   const [error, setError] = useState<unknown>(null)
+  const [challenge, setChallenge] = useState<MfaChallenge | null>(null)
   const started = useRef(false)
   useEffect(() => {
     // Once: the token is single-use (and StrictMode runs effects twice in dev).
     if (!token || started.current) return
     started.current = true
-    post<{ token?: string; approval_pending?: boolean }>('/auth/verify-email', { token })
+    post<{ token?: string; approval_pending?: boolean; mfa_required?: boolean; mfa_setup_required?: boolean; mfa_token?: string }>('/auth/verify-email', { token })
       .then((res) => {
+        if (res.mfa_required && res.mfa_token) { setChallenge({ token: res.mfa_token, setup: !!res.mfa_setup_required }); return }
         if (res.token) {
           acceptToken(res.token)
           navigate('/quickstart', { replace: true })
@@ -141,7 +154,19 @@ export function VerifyEmail() {
       .catch(setError)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
-  if (!token) return <Navigate to="/login" replace />
+  if (challenge) {
+    return (
+      <Shell>
+        <MfaStep challenge={challenge} onSession={(session) => { acceptToken(session); navigate('/quickstart', { replace: true }) }} />
+      </Shell>
+    )
+  }
+  // Tanpa token link: form kode untuk email yang diarahkan ke verifikasi
+  // (daftar ulang dengan email belum terverifikasi, atau login tertahan).
+  if (!token) {
+    const email = params.get('email')
+    return email ? <CheckEmail email={email} /> : <Navigate to="/login" replace />
+  }
   return (
     <Shell>
       {error ? (
@@ -260,50 +285,30 @@ export function ResetPassword() {
   )
 }
 
-/** Landing page for an admin's invitation: choose a password (and name), then sign in. */
-export function AcceptInvite() {
-  const { t } = useI18n()
-  const { acceptToken } = useAuth()
-  const navigate = useNavigate()
-  const token = useFragmentToken()
-  const [name, setName] = useState('')
-  const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<unknown>(null)
-  const mismatch = confirm !== '' && confirm !== password
-  if (!token) return <Navigate to="/login" replace />
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (mismatch) return
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await post<{ token?: string }>('/auth/accept-invite', { token, password, name: name.trim() || undefined })
-      if (res.token) {
-        acceptToken(res.token)
-        navigate('/quickstart', { replace: true })
-      } else navigate('/login', { replace: true })
-    } catch (err) {
-      setError(err)
-    } finally {
-      setBusy(false)
-    }
-  }
+/** Halaman privasi/ketentuan dasar, ditautkan dari login dan footer. */
+export function Legal({ kind }: { kind: 'privacy' | 'terms' }) {
+  const privacy = kind === 'privacy'
   return (
     <Shell>
-      <form onSubmit={submit} className="space-y-4">
-        <div className="space-y-1 text-center">
-          <UserPlusIcon size={36} className="mx-auto text-kumo-brand" />
-          <Text variant="heading" as="h1">{t('invite.title')}</Text>
-          <Text variant="secondary" size="sm">{t('invite.desc')}</Text>
-        </div>
-        <Input label={t('auth.name')} autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} description={t('invite.nameHint')} />
-        <PasswordInput label={t('auth.password')} autoComplete="new-password" minLength={8} value={password} onChange={setPassword} description={t('auth.passwordHint')} />
-        <PasswordInput label={t('setup.confirm')} autoComplete="new-password" value={confirm} onChange={setConfirm} error={mismatch ? t('setup.mismatch') : undefined} />
-        <ErrorBanner error={error} />
-        <Button type="submit" variant="primary" loading={busy} disabled={mismatch || password.length < 8} className="w-full justify-center">{t('invite.submit')}</Button>
-      </form>
+      <div className="space-y-3 text-sm text-kumo-default">
+        <Text variant="heading" as="h1">{privacy ? 'Kebijakan Privasi' : 'Ketentuan Layanan'}</Text>
+        {privacy ? (
+          <>
+            <p>KukerKey menyimpan data akun (nama, email), saldo dan riwayat transaksi, metadata pemakaian API (model, jumlah token, biaya, waktu), serta catatan keamanan. Isi prompt dan respons model tidak disimpan.</p>
+            <p>Permintaan API diteruskan ke penyedia model yang dipilih. Model berlabel ZDR di katalog tidak menyimpan data di penyedia; model lain mengikuti kebijakan penyedianya masing-masing.</p>
+            <p>Data dipakai untuk menjalankan layanan, penagihan, dukungan, dan pencegahan penyalahgunaan. Data tidak dijual. Akun dan data terkait bisa dihapus dari halaman Pengaturan.</p>
+            <p>Pertanyaan soal data pribadi: hubungi dukungan lewat halaman Support di dashboard.</p>
+          </>
+        ) : (
+          <>
+            <p>Dengan memakai KukerKey, Anda setuju memakai API sesuai hukum yang berlaku dan tidak menyalahgunakan layanan, termasuk spam, penipuan, atau mencoba mengakses akun dan sistem orang lain.</p>
+            <p>Saldo bersifat prabayar dalam Rupiah. Pemakaian model dipotong dari saldo, paket token, atau kuota gratis sesuai urutan yang berlaku. Harga model tampil di katalog sebelum pemakaian.</p>
+            <p>Selama pembayaran masih berlabel sandbox, transaksi adalah uji coba dan bukan pembayaran uang asli. Layanan bisa dibatasi atau dihentikan bila terjadi penyalahgunaan atau saldo habis.</p>
+            <p>Ketersediaan model mengikuti penyedia upstream dan bisa berubah. Batas rate limit per akun dan per API key berlaku untuk semua pengguna.</p>
+          </>
+        )}
+        <Link href="/login">Kembali masuk</Link>
+      </div>
     </Shell>
   )
 }

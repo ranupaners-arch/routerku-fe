@@ -10,9 +10,13 @@ export const tokenStore = {
 
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  code?: string
+  body?: unknown
+  constructor(status: number, message: string, body?: { error?: { code?: string } }) {
     super(message)
     this.status = status
+    this.code = body?.error?.code
+    this.body = body
   }
 }
 
@@ -29,7 +33,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body = await res.json().catch(() => null)
   if (!res.ok) {
     if (res.status === 401) tokenStore.clear()
-    throw new ApiError(res.status, body?.error?.message ?? res.statusText)
+    throw new ApiError(res.status, body?.error?.message ?? res.statusText, body)
   }
   return body as T
 }
@@ -242,6 +246,8 @@ export interface Topup {
 
 export interface BillingConfig {
   enabled: boolean
+  environment?: 'sandbox' | 'live'
+  sandbox?: boolean
   /** Deployment currency: one credit is $1 or Rp 1. */
   currency: Currency
   /** Bumped by every currency conversion; history rows carry the epoch they were booked in. */
@@ -330,6 +336,7 @@ export interface AuthMethods {
   email_password: boolean
   registration: boolean
   google: boolean
+  passkey?: boolean
   /** Set when Cloudflare Turnstile protects the forms. */
   turnstile_site_key: string | null
 }
@@ -476,6 +483,11 @@ export interface MyAffiliate {
   referrals?: number
   paying_referrals?: number
   earned_nano?: number
+  available_idr?: number
+  pending_idr?: number
+  paid_idr?: number
+  min_withdraw_idr?: number | null
+  withdrawals?: { id: string; amount_idr: number; status: string; created_at: string }[]
   rewards?: { kind: 'commission' | 'referee_bonus'; referee_email: string | null; amount_nano: number; epoch: number; created_at: string }[]
 }
 

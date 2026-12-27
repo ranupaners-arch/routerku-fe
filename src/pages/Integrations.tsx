@@ -444,7 +444,7 @@ ANTHROPIC_API_KEY=`,
     name: 'Open WebUI',
     category: 'app',
     protocol: 'chat',
-    docs: 'https://docs.openwebui.com/getting-started/quick-start/starting-with-openai-compatible',
+    docs: 'https://docs.openwebui.com/getting-started/quick-start/',
     desc: 'int.openwebuiDesc',
     blocks: (c): Block[] => [
       { kind: 'text', title: 'int.openwebuiOpen' },
