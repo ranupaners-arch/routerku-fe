@@ -891,6 +891,7 @@ export const id = {
   'invoice.packageItem': 'Paket token: {name}',
   'invoice.footer': 'Invoice ini dibuat secara elektronik dan sah tanpa tanda tangan.',
   'auth.registeredBanner': "Email ini sudah terdaftar dan terverifikasi. Masuk dengan akun yang sudah ada, atau reset password bila lupa.",
+  'auth.disposableEmail': 'Email sekali pakai tidak bisa dipakai daftar. Pakai email permanen yang kamu miliki.',
   'auth.passkeyUnsupported': "Browser atau perangkat ini belum mendukung passkey. Masuk dengan email atau Google.",
   'legal.privacyTitle': "Kebijakan Privasi",
   'legal.termsTitle': "Ketentuan Layanan",

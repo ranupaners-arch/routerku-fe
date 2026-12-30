@@ -893,6 +893,7 @@ export const en: Messages = {
   'invoice.packageItem': 'Token package: {name}',
   'invoice.footer': 'This invoice was generated electronically and is valid without a signature.',
   'auth.registeredBanner': "This email is already registered and verified. Sign in with your existing account, or reset your password if you forgot it.",
+  'auth.disposableEmail': 'Disposable email addresses cannot register. Use a permanent email address you own.',
   'auth.passkeyUnsupported': "This browser or device does not support passkeys yet. Sign in with email or Google.",
   'legal.privacyTitle': "Privacy Policy",
   'legal.termsTitle': "Terms of Service",

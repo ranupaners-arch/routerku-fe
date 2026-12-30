@@ -159,7 +159,7 @@ function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       }
       navigate((location.state as { from?: string } | null)?.from ?? '/quickstart', { replace: true })
     } catch (err) {
-      setError(err)
+      setError((err as { code?: string })?.code === 'disposable_email' ? new Error(t('auth.disposableEmail')) : err)
       // Turnstile tokens are single-use.
       setCaptchaReset((n) => n + 1)
     } finally {
